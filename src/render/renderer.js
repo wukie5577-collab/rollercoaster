@@ -4,8 +4,13 @@ import * as THREE from 'three/webgpu';
 import { QUALITY } from '../core/gpu.js';
 import { debug } from '../core/debug.js';
 
-export async function createRenderer({ canvas, trackTimestamp = false } = {}) {
-  const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance', trackTimestamp });
+// With `xr`, the WebGL2 backend is used: headset browsers run WebXR on WebGL, and the XR framebuffer is antialiased
+// by the context because the post-processing pass (and its MSAA) is bypassed in a session.
+export async function createRenderer({ canvas, trackTimestamp = false, xr = false } = {}) {
+  const renderer = new THREE.WebGPURenderer({
+    canvas, antialias: xr, powerPreference: 'high-performance', trackTimestamp, forceWebGL: xr,
+  });
+  renderer.xr.enabled = xr;
   await renderer.init();
   const webgpu = renderer.backend.isWebGPUBackend === true;
   const info = renderer.backend.device?.adapterInfo;

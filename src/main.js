@@ -14,6 +14,9 @@ import { createDirector } from './camera/director.js';
 import { createSound } from './audio/live.js';
 import { createTape } from './audio/offline.js';
 import { createUI } from './ui/ui.js';
+import { createXR, xrSupported } from './xr/xr.js';
+import { createStudy } from './xr/study.js';
+import { STUDY } from './xr/config.js';
 import { installWorldTaste } from './world-taste-hook.js';
 import { G, params, QUALITY } from './core/gpu.js';
 import { clamp, damp } from './core/math.js';
@@ -30,7 +33,9 @@ async function boot() {
   const capture = params.has('capture');
   const canvas = document.getElementById('view');
   progress('Opening the gates', 0.03);
-  const renderer = await createRenderer({ canvas, trackTimestamp: params.has('perf') });
+  // WebXR needs the WebGL2 backend; decide before the renderer exists. ?xr=0 keeps WebGPU, ?xr=1 forces the XR path.
+  const wantXR = params.get('xr') === '1' || (params.get('xr') !== '0' && !capture && await xrSupported());
+  const renderer = await createRenderer({ canvas, trackTimestamp: params.has('perf'), xr: wantXR });
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(76, 16 / 9, 0.12, 12000);
   camera.layers.enable(1);
@@ -59,10 +64,22 @@ async function boot() {
   const views = createViews({ ride, pov, camera, train, director });
   const post = createPost({ renderer, scene, camera });
 
+  const xr = createXR({ renderer, scene, camera, train, extraCameras: lighting.csm.lights.map((l) => l.shadow.camera), fps: STUDY.fps });
+  const study = createStudy({ scene, camera, xr, ride, views });
+
   const ears = { ride, camera, tunnel: world.ctx.tunnel, isPOV: () => views.pov };
   const sound = createSound(ears);
   const tape = createTape(ears);
-  const ui = createUI({ canvas, pov, ride, sound, views, hud: params.get('hud') !== '0' && !capture });
+  const ui = createUI({
+    canvas, pov, ride, sound, views, hud: params.get('hud') !== '0' && !capture, xr: wantXR ? xr : null,
+    // every start of the ride goes through the condition: pre-adaptation first if there is one
+    beforeBegin: (go) => study.begin(go),
+  });
+  xr.on('start', () => {
+    // seated rider, front seat, no cinematic cuts in a headset
+    if (ui.mode === 'title') ui.start('ride');
+    else if (ui.mode === 'cinema') ui.setMode('ride');
+  });
 
   let lastFov = 0;
   function resize() {
@@ -78,6 +95,7 @@ async function boot() {
 
   /** Vertical field of view: wide like an action camera, wider still in portrait. */
   function setFov(landscapeFov) {
+    if (xr.presenting) return;     // the headset owns the projection
     const aspect = camera.aspect;
     let fov = landscapeFov;
     if (aspect < 1.5) {
@@ -93,12 +111,18 @@ async function boot() {
     lighting.cameraChanged();
   }
 
-  let time = 0, eye = 0, timeScale = 1;
+  let time = 0, eye = 0, timeScale = STUDY.timeScale;
   const shutter = post.uniforms.shutter.value;
   const wasAt = new THREE.Vector3(), wasLooking = new THREE.Vector3(), looking = new THREE.Vector3();
-  function frame(dt) {
+  function frame(dt, real = dt) {
     time += dt;
     G.time.value = time;
+    if (study.pre(real, !xr.presenting)) {
+      // pre-adaptation: only the dots and the fixation cross, on black, straight to the screen or headset
+      renderer.render(scene, camera);
+      sound.update();
+      return;
+    }
     views.update(dt, time, setFov);
     world.update(dt, time);
     sky.update(time, camera);
@@ -116,7 +140,15 @@ async function boot() {
     eye = damp(eye, dark, dark > eye ? 2.2 : 1.7, dt);
     post.uniforms.exposure.value = tod.exposure * (1 + eye * 1.25);
     post.uniforms.flash.value = Math.max(0, eye - dark - 0.35) * 0.3;
-    post.render();
+    study.ride(real, !xr.presenting);   // dots follow the seat after this frame's ride step
+    if (xr.presenting) {
+      // no lens, blur or bloom in a headset (they cannot draw to the XR framebuffer, and they add to the conflict)
+      renderer.toneMappingExposure = post.uniforms.exposure.value;
+      renderer.render(scene, camera);
+    } else {
+      renderer.toneMappingExposure = 1;
+      post.render();
+    }
     sound.update();
     ui.update(time);
   }
@@ -146,7 +178,7 @@ async function boot() {
     const mean = (l) => l.reduce((x, y) => x + y, 0) / l.length;
     return { avg: mean(times), p95: times[Math.floor(times.length * 0.95)], cpu: mean(cpu), calls, tris };
   };
-  window.__game = { renderer, scene, camera, ride, track, world, views, director, post, applyTime, QUALITY };
+  window.__game = { renderer, scene, camera, ride, track, world, views, director, post, applyTime, QUALITY, xr, study, STUDY };
 
   progress('Polishing the cars. This last part takes a few seconds', 0.92);
   views.set(params.get('view') ?? 'title');
@@ -182,7 +214,7 @@ async function boot() {
       const now = performance.now();
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      frame(dt * timeScale);
+      frame(dt * timeScale, dt);
     });
   }
   // fixed cameras for the art check (tools/check.mjs), always the same moments of the ride
