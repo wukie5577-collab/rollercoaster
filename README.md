@@ -78,6 +78,44 @@ lap you are.
 | `h=0..1` | Time of day: 0 is bright afternoon (default), 1 is golden hour |
 | `q=high` or `q=low` | Quality tier. Phones get `low` on their own |
 
+## WebXR and the motion-in-depth dots
+
+In a browser that can open an immersive VR session (the Quest browser, or desktop Chrome with a PC headset), the
+start screen shows **Ride in VR**. The page then runs on the WebGL2 backend, which is what headset browsers support,
+and in the session:
+
+- the rider sits in the front seat; the headset owns the head, and the code-driven head dip, sway and wheel shake of
+  the flat view are gone;
+- the post-processing pass (lens barrel, motion blur, bloom, grade) is bypassed: it cannot draw to the XR framebuffer;
+- the cinematic cameras are off; no cuts in a headset;
+- the park's own use of render layers 1 and 2 is moved to 4 and 5, since three.js reserves 1 and 2 for the two eyes;
+- headset browsers get the `xr` quality tier (thin crowd, three cascades, no lake mirror). `q=low` or `q=high` overrides.
+
+The page also carries the motion-in-depth dot overlay from *Adaptation-Inspired Motion-in-Depth Stimulation for
+Cybersickness Mitigation in Virtual Reality*, with the open parameters taken from the author's own WebXR study app.
+100 grey spheres in a 40° forward cone ride with the front car, 3 to 8 m away, each 0.10 to 0.20° when generated
+(±20 %), fading in and out over 3 s (sin²) with its own phase, and drawn on one of every three frames. Approaching
+dots move toward the rider, receding dots away, both inside 3 to 8 m. Peripheral dots leave a central cone clear.
+
+| URL option | Effect |
+|---|---|
+| `mid=off\|approach\|peripheral\|recede` | Dots during the ride (default `off`) |
+| `pre=off\|none\|static\|approach\|recede` | Pre-adaptation on black before the ride, with a fixation cross; `none` is the cross alone |
+| `pretime=20` | Seconds of pre-adaptation |
+| `dotspeed=6` or `dotspeed=match` | Radial dot speed in m/s, or the train's own speed |
+| `cone=40` `excl=20` `n=100` `rmin=3` `rmax=8` `amax=1` `gate=3` `light=0.75` `dark=0.30` | Stimulus parameters |
+| `desk=15` | Dot enlargement on a flat screen; the headset always gets the paper's size |
+| `fix=3` `fixdist=5.5` | Fixation cross size (degrees) and distance (m) |
+| `speed=1` | Ride time scale, 0.25 to 1 |
+| `fps=90` | Frame rate asked of the headset |
+| `xr=0` / `xr=1` | Never use WebXR (keep WebGPU) / always take the WebXR path |
+
+WebXR pages need https or localhost. On a Quest over USB: `pnpm preview`, then `adb reverse tcp:4173 tcp:4173` and
+open `http://localhost:4173/?mid=peripheral` in the Quest browser.
+
+The XR path was checked in headless Chrome with Meta's Immersive Web Emulation Runtime (a Quest 3 profile), **not on
+a real headset**. Frame rate on a standalone headset is unmeasured.
+
 ## The cinematic cameras
 
 Cinematic mode works like a film crew placed round the ride. It cuts between them by where the train

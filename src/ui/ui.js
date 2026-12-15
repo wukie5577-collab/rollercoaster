@@ -3,7 +3,7 @@ import { deg } from '../core/math.js';
 
 const $ = (id) => document.getElementById(id);
 
-export function createUI({ canvas, pov, ride, sound, views, hud }) {
+export function createUI({ canvas, pov, ride, sound, views, hud, xr = null, beforeBegin = null }) {
   let mode = 'title';                       // title | ride | cinema
   const coarse = matchMedia('(pointer: coarse)').matches;
   const els = {
@@ -32,20 +32,32 @@ export function createUI({ canvas, pov, ride, sound, views, hud }) {
     } else say(coarse ? 'Front seat · drag to look' : 'Front seat · click to look with the mouse');
   }
 
+  let starting = false;
   function begin(next) {
-    if (mode !== 'title') return;
+    if (mode !== 'title' || starting) return;
     sound.start();
+    // the front seat goes through the study condition first (pre-adaptation, if any)
+    if (next === 'ride' && beforeBegin) {
+      starting = true;
+      els.title.classList.add('gone');
+      beforeBegin(() => { starting = false; enter(next); });
+      return;
+    }
+    enter(next);
+  }
+  function enter(next) {
     ride.reset(1.2);
     els.title.classList.add('gone');
     show(true);
     setMode(next);
-    if (next === 'ride' && !coarse) lock();
+    if (next === 'ride' && !coarse && !xr?.presenting) lock();
   }
 
   function lock() {
     try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* not allowed: dragging still works */ }
   }
   const toggleCamera = () => {
+    if (xr?.presenting) return;            // no cinematic cuts in a headset
     if (mode === 'title') return begin('cinema');
     setMode(mode === 'ride' ? 'cinema' : 'ride');
   };
@@ -63,6 +75,16 @@ export function createUI({ canvas, pov, ride, sound, views, hud }) {
   };
 
   $('ride').addEventListener('click', () => begin('ride'));
+  // WebXR: the button appears only where a headset session is possible
+  for (const id of ['vr', 'btnVR']) {
+    const el = $(id);
+    if (!el) continue;
+    el.hidden = !xr;
+    el.addEventListener('click', () => {
+      sound.start();
+      xr.enter().catch((e) => say(`VR: ${e.message ?? e}`, 4000));
+    });
+  }
   $('watch').addEventListener('click', () => begin('cinema'));
   els.cam.addEventListener('click', toggleCamera);
   els.snd.addEventListener('click', toggleSound);
@@ -70,7 +92,7 @@ export function createUI({ canvas, pov, ride, sound, views, hud }) {
   if (!document.documentElement.requestFullscreen) $('btnFull').hidden = true;
 
   addEventListener('keydown', (e) => {
-    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName)) return;
     const key = e.key.toLowerCase();
     if (key === 'c') toggleCamera();
     else if (key === 'm') toggleSound();
@@ -114,6 +136,18 @@ export function createUI({ canvas, pov, ride, sound, views, hud }) {
   let last = 0;
   return {
     get mode() { return mode; },
+    start: begin,
+    setMode,
+    /** Back to the start screen (the end of a study session). */
+    stop() {
+      starting = false;
+      if (mode === 'title') { els.title.classList.remove('gone'); return; }
+      mode = 'title';
+      document.exitPointerLock?.();
+      show(false);
+      views.set('title');
+      els.title.classList.remove('gone');
+    },
     /** Ready: put the start screen over the living park. */
     open({ autostart = null } = {}) {
       if (!hud || autostart) {

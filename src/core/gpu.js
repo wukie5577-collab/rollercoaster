@@ -29,7 +29,13 @@ const TIERS = {
     bloom: false, people: 480, trees: 0.55, flowers: 0.4, maxDpr: 1.5, pixels: 1600 * 900, cloud: [2048, 512, 40],
   },
 };
-export const QUALITY = TIERS[params.get('q')] ?? (PHONE ? TIERS.low : TIERS.high);
+// headsets: one eye is about two phone screens, twice over, at 72 to 90 Hz. No mirror, a thin crowd, fewer cascades.
+TIERS.xr = {
+  ...TIERS.low, name: 'xr', shadowSize: 1024, splits: [10, 60, 240], people: 260, trees: 0.4, flowers: 0.25,
+  cloud: [1024, 256, 24],
+};
+export const HEADSET = typeof navigator !== 'undefined' && /OculusBrowser|Quest|Pico|Wolvic|VR\b/i.test(navigator.userAgent);
+export const QUALITY = TIERS[params.get('q')] ?? (HEADSET ? TIERS.xr : PHONE ? TIERS.low : TIERS.high);
 
 // ---------------------------------------------------------------- the tunnel's shade
 // Indirect light is cut inside the tunnel (direct sun is already blocked by the rock's shadow). Four points
