@@ -36,7 +36,9 @@ async function boot() {
   progress('Opening the gates', 0.03);
   // WebXR needs the WebGL2 backend; decide before the renderer exists. ?xr=0 keeps WebGPU, ?xr=1 forces the XR path.
   const wantXR = params.get('xr') === '1' || (params.get('xr') !== '0' && !capture && await xrSupported());
-  const renderer = await createRenderer({ canvas, trackTimestamp: params.has('perf'), xr: wantXR });
+  const renderer = await createRenderer({
+    canvas, trackTimestamp: params.has('perf'), xr: wantXR, multiview: params.get('mv') !== '0',
+  });
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(76, 16 / 9, 0.12, 12000);
   camera.layers.enable(1);
@@ -65,7 +67,7 @@ async function boot() {
   const views = createViews({ ride, pov, camera, train, director });
   const post = createPost({ renderer, scene, camera });
 
-  const xr = createXR({ renderer, scene, camera, train, extraCameras: lighting.csm.lights.map((l) => l.shadow.camera), fps: STUDY.fps });
+  const xr = createXR({ renderer, scene, camera, train, extraCameras: lighting.csm.lights.map((l) => l.shadow.camera), fps: STUDY.fps, scale: STUDY.xrScale, foveation: STUDY.foveation });
   const study = createStudy({ scene, camera, xr, ride, views });
 
   const ears = { ride, camera, tunnel: world.ctx.tunnel, isPOV: () => views.pov };

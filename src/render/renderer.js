@@ -6,9 +6,10 @@ import { debug } from '../core/debug.js';
 
 // With `xr`, the WebGL2 backend is used: headset browsers run WebXR on WebGL, and the XR framebuffer is antialiased
 // by the context because the post-processing pass (and its MSAA) is bypassed in a session.
-export async function createRenderer({ canvas, trackTimestamp = false, xr = false } = {}) {
+// `multiview` draws both eyes in one pass (OVR_multiview2), halving the draw calls in a headset.
+export async function createRenderer({ canvas, trackTimestamp = false, xr = false, multiview = false } = {}) {
   const renderer = new THREE.WebGPURenderer({
-    canvas, antialias: xr, powerPreference: 'high-performance', trackTimestamp, forceWebGL: xr,
+    canvas, antialias: xr, powerPreference: 'high-performance', trackTimestamp, forceWebGL: xr, multiview: xr && multiview,
   });
   renderer.xr.enabled = xr;
   await renderer.init();

@@ -12,6 +12,8 @@
 //   cone=40 excl=20 amax=1 gate=3 n=100 rmin=3 rmax=8 light=0.75 dark=0.30 desk=15   stimulus parameters
 //   fix=3 fixdist=5.5                    fixation cross size (degrees) and distance (m) in pre-adaptation
 //   speed=1                              ride time scale (0.25 to 1), for individual tolerance
+//   xrscale=1 fov=1                      headset eye-buffer scale (0.5 to 1) and fixed foveation (0 to 1)
+//   mv=0                                 no multiview (both eyes drawn separately)
 //   fps=90                               frame rate asked of the headset
 //   xr=0                                 never use WebXR (keeps the WebGPU backend)
 import { params } from '../core/gpu.js';
@@ -35,6 +37,8 @@ export const STUDY = {
   fixDist: num('fixdist', 5.5, 0.3, 50),
   timeScale: num('speed', 1, 0.25, 1),
   fps: num('fps', 90, 60, 144),
+  xrScale: num('xrscale', 1, 0.5, 1),
+  foveation: num('fov', 1, 0, 1),
   dots: {
     count: Math.round(num('n', 100, 1, 2000)),
     rMin: num('rmin', 3, 0.3, 50),
