@@ -5,7 +5,10 @@
 //   pre=off|none|static|approach|recede  20 s before the ride on black, then the ride without dots (Study 2);
 //                                        'none' shows only the fixation cross, 'static' still dots
 //   pretime=20                           seconds of pre-adaptation
-//   dotspeed=6|match                     radial dot speed in m/s (V0); 'match' follows the train's speed in the ride
+//   dotspeed=match|<m/s>                 radial dot speed in the ride: the train's own speed (default) or fixed
+//   prespeed=6                           radial dot speed during pre-adaptation, m/s (V0)
+//   dur=0                                end the session this many seconds after the ride starts (0 = no limit)
+//   pid=P01 sess=1                       participant and session, written into the data files
 //   cone=40 excl=20 amax=1 gate=3 n=100 rmin=3 rmax=8 light=0.75 dark=0.30 desk=15   stimulus parameters
 //   fix=3 fixdist=5.5                    fixation cross size (degrees) and distance (m) in pre-adaptation
 //   speed=1                              ride time scale (0.25 to 1), for individual tolerance
@@ -23,7 +26,11 @@ export const STUDY = {
   mid: pick('mid', ['off', 'approach', 'peripheral', 'recede'], 'off'),
   pre: pick('pre', ['off', 'none', 'static', 'approach', 'recede'], 'off'),
   preTime: num('pretime', 20, 0, 600),
-  dotSpeed: params.get('dotspeed') === 'match' ? 'match' : num('dotspeed', 6, 0, 60),
+  dotSpeed: params.has('dotspeed') && params.get('dotspeed') !== 'match' ? num('dotspeed', 6, 0, 60) : 'match',
+  preSpeed: num('prespeed', 6, 0, 60),
+  duration: num('dur', 0, 0, 3600),
+  pid: (params.get('pid') ?? '').slice(0, 40),
+  session: (params.get('sess') ?? '1').slice(0, 10),
   fixSize: num('fix', 3, 0.1, 20),
   fixDist: num('fixdist', 5.5, 0.3, 50),
   timeScale: num('speed', 1, 0.25, 1),

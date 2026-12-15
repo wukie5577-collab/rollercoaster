@@ -92,7 +92,7 @@ export function createUI({ canvas, pov, ride, sound, views, hud, xr = null, befo
   if (!document.documentElement.requestFullscreen) $('btnFull').hidden = true;
 
   addEventListener('keydown', (e) => {
-    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName)) return;
     const key = e.key.toLowerCase();
     if (key === 'c') toggleCamera();
     else if (key === 'm') toggleSound();
@@ -138,6 +138,16 @@ export function createUI({ canvas, pov, ride, sound, views, hud, xr = null, befo
     get mode() { return mode; },
     start: begin,
     setMode,
+    /** Back to the start screen (the end of a study session). */
+    stop() {
+      starting = false;
+      if (mode === 'title') { els.title.classList.remove('gone'); return; }
+      mode = 'title';
+      document.exitPointerLock?.();
+      show(false);
+      views.set('title');
+      els.title.classList.remove('gone');
+    },
     /** Ready: put the start screen over the living park. */
     open({ autostart = null } = {}) {
       if (!hud || autostart) {

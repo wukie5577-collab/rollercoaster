@@ -69,6 +69,8 @@ export function createXR({ renderer, scene, camera, train, extraCameras = [], fp
     enter,
     get presenting() { return renderer.xr.isPresenting === true && session !== null; },
     get frameRate() { return session?.frameRate ?? null; },
+    get session() { return session; },
+    exit() { return session?.end(); },
     on(type, f) { listeners[type].push(f); },
   };
 }

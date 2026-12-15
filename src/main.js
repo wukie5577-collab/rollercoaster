@@ -15,8 +15,9 @@ import { createSound } from './audio/live.js';
 import { createTape } from './audio/offline.js';
 import { createUI } from './ui/ui.js';
 import { createXR, xrSupported } from './xr/xr.js';
-import { createStudy } from './xr/study.js';
-import { STUDY } from './xr/config.js';
+import { createStudy } from './study/study.js';
+import { STUDY } from './study/config.js';
+import { createPanel } from './study/panel.js';
 import { installWorldTaste } from './world-taste-hook.js';
 import { G, params, QUALITY } from './core/gpu.js';
 import { clamp, damp } from './core/math.js';
@@ -75,7 +76,16 @@ async function boot() {
     // every start of the ride goes through the condition: pre-adaptation first if there is one
     beforeBegin: (go) => study.begin(go),
   });
+  const panel = createPanel({ study });
+  // a session ends: out of the headset, back to the start screen, the panel up for the post-test and the downloads
+  study.on((name) => {
+    if (name !== 'done') return;
+    if (xr.presenting) xr.exit();
+    ui.stop();
+    panel.open();
+  });
   xr.on('start', () => {
+    panel.close();
     // seated rider, front seat, no cinematic cuts in a headset
     if (ui.mode === 'title') ui.start('ride');
     else if (ui.mode === 'cinema') ui.setMode('ride');
