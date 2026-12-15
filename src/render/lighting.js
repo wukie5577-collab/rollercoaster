@@ -6,7 +6,9 @@ import { QUALITY } from '../core/gpu.js';
 export function createLighting({ scene, camera, renderer }) {
   const splits = QUALITY.splits;
   const sun = new THREE.DirectionalLight(0xffffff, 3.7);
-  sun.castShadow = true;
+  const shadows = QUALITY.shadows !== false;
+  sun.castShadow = shadows;
+  renderer.shadowMap.enabled = shadows;
   sun.shadow.mapSize.set(QUALITY.shadowSize, QUALITY.shadowSize);
   sun.shadow.camera.near = 1;
   sun.shadow.camera.far = 2000;
@@ -14,6 +16,26 @@ export function createLighting({ scene, camera, renderer }) {
   sun.shadow.normalBias = 0.03;
   sun.shadow.radius = 1.6;
   scene.add(sun, sun.target);
+
+  if (!shadows) {
+    const hemi = new THREE.HemisphereLight(0xaed3ff, 0xb2a06a, 0.75);
+    scene.add(hemi);
+    return {
+      sun, hemi, csm: { lights: [] },
+      apply(p) {
+        sun.position.copy(p.sunDir).multiplyScalar(600);
+        sun.color.copy(p.sunColor);
+        sun.intensity = p.sunIntensity;
+        hemi.color.copy(p.hemiSky);
+        hemi.groundColor.copy(p.hemiGround);
+        // without shadows the fill carries a little more of the shape
+        hemi.intensity = p.hemiIntensity * 1.15;
+        scene.environmentIntensity = p.envIntensity;
+      },
+      beforeRender() {},
+      cameraChanged() {},
+    };
+  }
 
   const csm = new CSMShadowNode(sun, {
     cascades: splits.length,

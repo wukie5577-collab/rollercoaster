@@ -89,7 +89,12 @@ and in the session:
 - the post-processing pass (lens barrel, motion blur, bloom, grade) is bypassed: it cannot draw to the XR framebuffer;
 - the cinematic cameras are off; no cuts in a headset;
 - the park's own use of render layers 1 and 2 is moved to 4 and 5, since three.js reserves 1 and 2 for the two eyes;
-- headset browsers get the `xr` quality tier (thin crowd, three cascades, no lake mirror). `q=low` or `q=high` overrides.
+- headset browsers get the `xr` quality tier, built for a standalone headset: no sun shadows, a thin crowd, few park
+  trees, no flowers, a sparse far woodland. It cuts the front-seat view from about 700 draw calls and 7 million
+  triangles to about 160 and 1.8 million (measured in headless Chrome). `q=xrhigh` keeps shadows for a PC headset;
+  `q=low` or `q=high` overrides;
+- both eyes are drawn in one pass where the headset has `OVR_multiview2` (`mv=0` turns it off), with fixed foveation
+  (`fov=0..1`, default 1) and an optional smaller eye buffer (`xrscale=0.5..1`).
 
 The page also carries the motion-in-depth dot overlay from *Adaptation-Inspired Motion-in-Depth Stimulation for
 Cybersickness Mitigation in Virtual Reality*, with the open parameters taken from the author's own WebXR study app.

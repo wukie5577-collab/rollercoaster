@@ -17,7 +17,7 @@ export async function xrSupported() {
   try { return !!(navigator.xr && await navigator.xr.isSessionSupported('immersive-vr')); } catch { return false; }
 }
 
-export function createXR({ renderer, scene, camera, train, extraCameras = [], fps = 90 }) {
+export function createXR({ renderer, scene, camera, train, extraCameras = [], fps = 90, scale: bufferScale = 1, foveation = 1 }) {
   const rig = new THREE.Group();
   rig.name = 'xr rig';
   scene.add(rig);
@@ -45,6 +45,9 @@ export function createXR({ renderer, scene, camera, train, extraCameras = [], fp
     const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'layers'] });
     // seated ride: 'local' puts the origin at the head when the session starts, which is the rider's eye in the car
     renderer.xr.setReferenceSpaceType('local');
+    // fewer pixels: a smaller eye buffer if asked, and fixed foveation (the periphery at lower resolution)
+    renderer.xr.setFramebufferScaleFactor(bufferScale);
+    renderer.xr.setFoveation(foveation);
     await renderer.xr.setSession(s);
     session = s;
     // the paper ran at 90 Hz (Quest's browser defaults to 72); the gate of one frame in three depends on it

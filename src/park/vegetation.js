@@ -290,7 +290,7 @@ export function createVegetation({ scene, map, track, camera, updates }) {
   });
   const flowerMat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide });
   flowerMat.emissiveNode = attribute('color', 'vec3').mul(0.05);
-  blooms.forEach((items, i) => { if (items.length) instance(flowers[i], items, { cast: false, mat: flowerMat, chunk: 200, name: 'flowers', layer: 1 }); });
+  if (QUALITY.flowers > 0) blooms.forEach((items, i) => { if (items.length) instance(flowers[i], items, { cast: false, mat: flowerMat, chunk: 200, name: 'flowers', layer: 1 }); });
 
   // ---------------------------------------------------------------- woodland beyond the park
   const far = [farTreeGeometry(51), farTreeGeometry(57), farTreeGeometry(63, true)].map((g) => g.geometry);
@@ -298,7 +298,7 @@ export function createVegetation({ scene, map, track, camera, updates }) {
   const farRng = new Rng(9);
   const high = QUALITY.name === 'high';
   const open = (x, z) => (x > -190 && x < 80 && z > 190 && z < 330) || (x < -262 && x > -420 && z > -126 && z < 86);
-  const count = Math.round(11500 * (high ? 1 : 0.42));
+  const count = Math.round(11500 * (high ? 1 : 0.42) * (QUALITY.woods ?? 1));
   let made = 0;
   for (let tries = 0; tries < count * 5 && made < count; tries++) {
     const a = farRng.range(0, Math.PI * 2), r = 205 + farRng.next() ** 1.2 * 290;
@@ -312,7 +312,7 @@ export function createVegetation({ scene, map, track, camera, updates }) {
     made++;
   }
   // gardens and street trees between the houses
-  for (let i = 0; i < (high ? 420 : 150); i++) {
+  for (let i = 0; i < (high ? 420 : 150) * (QUALITY.woods ?? 1); i++) {
     const x = farRng.range(-424, -258), z = farRng.range(-132, 92);
     woods[farRng.int(0, 1)].push([x, heightAt(x, z) - 0.5, z, farRng.range(0.45, 0.9), farRng.range(0, 6.3)]);
   }
@@ -335,7 +335,7 @@ export function createVegetation({ scene, map, track, camera, updates }) {
   dome.setAttribute('color', new THREE.BufferAttribute(shade, 3));
   const domeMat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.95 });
   const distant = [];
-  const domes = high ? 34000 : 9000;
+  const domes = Math.round((high ? 34000 : 9000) * Math.sqrt(QUALITY.woods ?? 1));
   for (let tries = 0; tries < domes * 5 && distant.length < domes; tries++) {
     const a = farRng.range(0, Math.PI * 2), r = 480 + farRng.next() ** 1.25 * 1000;
     const x = 10 + Math.cos(a) * r, z = -20 + Math.sin(a) * r;

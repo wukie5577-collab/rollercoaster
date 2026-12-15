@@ -30,10 +30,14 @@ const TIERS = {
   },
 };
 // headsets: one eye is about two phone screens, twice over, at 72 to 90 Hz. No mirror, a thin crowd, fewer cascades.
+// The draw-call count is what a standalone headset (Quest 3) cannot afford, twice per frame: no sun shadows (three
+// extra geometry passes and cascade lookups in every pixel), a thin crowd, few park trees, a sparse far woodland.
 TIERS.xr = {
-  ...TIERS.low, name: 'xr', shadowSize: 1024, splits: [10, 60, 240], people: 260, trees: 0.4, flowers: 0.25,
-  cloud: [1024, 256, 24],
+  ...TIERS.low, name: 'xr', shadows: false, shadowSize: 1024, splits: [12, 70], people: 140, trees: 0.3, flowers: 0,
+  woods: 0.25, cloud: [1024, 256, 24],
 };
+// a PC headset (desktop GPU) can keep shadows: ?q=xrhigh
+TIERS.xrhigh = { ...TIERS.low, name: 'xrhigh', splits: [12, 70, 280], people: 300, trees: 0.5, flowers: 0.3, woods: 0.6 };
 export const HEADSET = typeof navigator !== 'undefined' && /OculusBrowser|Quest|Pico|Wolvic|VR\b/i.test(navigator.userAgent);
 export const QUALITY = TIERS[params.get('q')] ?? (HEADSET ? TIERS.xr : PHONE ? TIERS.low : TIERS.high);
 
